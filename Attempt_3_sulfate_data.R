@@ -1,10 +1,10 @@
 ############################################################
 # LAGOS-US: Environmental Drivers of Sulfate Concentrations
-# Author: 
-# Last Updated:
+# Author: Arwen Downum
+# Last Updated:12/3/2026
 ############################################################
 
-#### 1. Project Setup ----
+#### 1. Creating a top ten percent of depths data set ----
 # install Libraries and load packages
 install.packages("data.table")
 library(data.table)
@@ -49,247 +49,62 @@ Sulfate_wide <- pivot_wider(sulfate_data,
 View(Sulfate_wide)
 
 
-depth<-Sulfate_wide %>%
-  count(sample_depth_m)
+# adding in Lake maximum depth data
+# from LAGOS US Depth Extension Module
+#https://portal.edirepository.org/nis/mapbrowse?scope=edi&identifier=1043&revision=1
 
-View(depth)
-
-years_counts<- Sulfate_wide%>%
-  mutate(year = year(as.Date(sample_date))) %>%
-  count(year)
-View(years_counts)
-
-
-###### Filter by year######
-
-library(lubridate)
-
-Sulfate_2017_data<-Sulfate_wide%>%
-  mutate(sample_date=as.Date(sample_date))%>%
-  filter(year(sample_date)==2017)
-View(Sulfate_2017_data)
+# load lAGOS depth data in
+library(readr)
+lake_depth <- read_csv("data/lake_depth.csv")
+View(lake_depth)
 
 
-Counts_2017 <- Sulfate_2017_data%>%
-  count(sample_depth_m)
-
-View(Counts_2017)
-
-install.packages("writexl")
-library(writexl)
-
-write_xlsx(Sulfate_2017_data, "Sulfate_2017_data.xlsx")
-getwd()
-
-
-
-write_xlsx(years_counts, "years_counts.xlsx")
-
-
-max_depth<- max(Sulfate_2017_data$sample_depth_m)
-
-top_25_depths <- subset(Sulfate_2017_data,sample_depth_m<= 0.25*max_depth)
-
-View(top_25_depths)
-
-write_xlsx(top_25_depths, "top_25_depths.xlsx")
-getwd()
-
-
-#######Wide_Getting data for trophic data sets#######
-
-Chla_a_data<- Chemistry_limo[parameter_id==9]
-
-View(Chla_a_data)
-
-Wide_chla_a<- pivot_wider(Chla_a_data,
-                          names_from = parameter_name,
-                          values_from = parameter_value)
-View(Wide_chla_a)
-
-
-##### got data from Chla A now I need to see how much each dataset
-##has per a year. 
-
-chla_a_year_counts<- Wide_chla_a%>%
-  mutate(year = year(as.Date(sample_date))) %>%
-  count(year)
-View(chla_a_year_counts)
-
-
-Chla_a_2017<-Wide_chla_a%>%
-  mutate(year = year(as.Date(sample_date)))%>%
-  filter(year(sample_date)==2017)
-
-View(Chla_a_2017)
-
-
-####  getting top 25% of chla a depths 
-
-max_depth_chla <- max(Chla_a_2017$sample_depth_m)
-
-top_25_depth_chla<- subset(Chla_a_2017,sample_depth_m<= 0.25*max_depth_chla)
-
-View(top_25_depth_chla)
-
-
-### finding a representative chla-a value for each lake
-
-Each_lakes_chla <- Chla_a_2017%>%
-  group_by(lagoslakeid)%>%
-  summarise(mean_chla= mean(chla_ugl, na.rm = TRUE),
-            n=n())
-
-
-View(Each_lakes_chla)
-
-
-Lake_chla_trophic<- Each_lakes_chla%>%
-  mutate(
-    trophic_status= case_when(mean_chla <= 2 ~ "Oligotrophic",
-                              mean_chla <= 7 ~ "Mesotrophic",
-                              mean_chla <= 30 ~ "Eutrophic",
-                              TRUE ~ "Hypereutrophic")
-  )
-View(Lake_chla_trophic)
-
-######### understanding lake size data############
-
-cluster_info<- fread(file.choose())
-View(cluster_info)
-
-# view sample depth max 
-
-max_sample_depth<- max(chemistry_limno$sample_depth_m)
-View(max_sample_depth)
-
-
-#### load lagos depth data in
-
-depth_data<- fread(file.choose())
-View(depth_data)
-
-unique(cluster_info$lake_namelagos)
-### load reserviors lagos data in
-
-reservoir_data<- fread(file.choose())
-View(reservoir_data)
-
-
-install.packages(dplyr)
-library(dplyr)
-
-sulfate_reservoir<- chemistry_limno%>%
-  left_join(depth_data %>% select(lagoslakeid, lake_maxdepth_m, lake_meandepth_m), by= "lagoslakeid")%>%
-  left_join(reservoir_data, by = "lagoslakeid")
-
-
-View(sulfate_reservoir)
-
-
-top20_depth <- sulfate_reservoir%>%
-  filter(sample_depth_m<= lake_maxdepth_m*0.20)
-
-
-View(top20_depth)
-
-
-# get top depth year counts
-
-top20_year_counts<- top20_depth%>%
-  mutate(year=year(as.Date(sample_date)))%>%
-  count(year)
-View(top20_year_counts)  
-### this entire data set above has been looking at each dataset as parameter id and i need just sulafte 
-# from here i will create a joined table with deptha nd just sulfate data set 
+ 
+# join sulfate wide data to depth data 
 
 sulfate_Joined_table<- Sulfate_wide%>%
-  left_join(depth_data%>%
+  left_join(lake_depth%>%
               select(lagoslakeid,lake_maxdepth_m,lake_meandepth_m),
             by = "lagoslakeid")
 View(sulfate_Joined_table)
 
-# filter for top 20 
 
-top_20_sulafte<- sulfate_Joined_table%>%
-  filter(sample_depth_m<= lake_maxdepth_m*0.2)
-View(top_20_sulafte)
-
-# see how much data per a year 
-
-top_20sulfate_year_counts<- top_20_sulafte%>%
-  mutate(year=year(as.Date(sample_date)))%>%
-  count(year)
-View(top_20sulfate_year_counts)
-# export
-
-install.packages("writexl")
-library(writexl)
-
-write.csv(top_20_sulafte, "top_20_sulafte.cvs", row.names = FALSE)
-getwd()
-
-
-library(writexl)
-
-write_xlsx(top_20_sulafte, path = "sulfate_depth.xlsx")
-
-getwd()
-
-
-# filter for top ten 
+# filter for top ten percent of samples in each lakes water column  
 
 top_10_sulfate<- sulfate_Joined_table%>%
   filter(sample_depth_m<= lake_maxdepth_m*.10)
 View(top_10_sulfate)
 
-# view yearly adat for top ten 
+# see how many samples are available per a year 
 top_10_sulfate_year_counts<- top_10_sulfate%>%
   mutate(year=year(as.Date(sample_date)))%>%
   count(year)
 View(top_10_sulfate_year_counts)
+
+# save this as a csv for safe keeping 
 
 write_xlsx(top_10_sulfate, path = "sulfate_topten.xlsx")
 
 
 getwd()
 
+#### 1. Joining more data from LAGOS to the lakes information ----
 
-
-# making a line plot to show average changes in sulfate overtime throught teh years 
-
-# average sulfate
-
+# load in CSV of sulfate in top ten percent of depths from what you have saved 
 library(readxl)
 sulfate_topten <- read_excel("sulfate_topten.xlsx")
 View(sulfate_topten)
 
 
 
-
-library(dplyr)
-
-sulfate_year <- sulfate_topten %>%
-  mutate(year = format(as.Date(sample_date), "%Y")) %>%
-  group_by(year) %>%
-  summarize(
-    mean_sulfate = mean(so4_mgl, na.rm = TRUE),
-    sd_sulfate = sd(so4_mgl, na.rm = TRUE),
-    n = n()
-  )
-
-head(sulfate_year)
-
-View(sulfate_year)
-
 ################################
-  ##### ADDING WATERSHED DATA#####
+##### ADDING WATERSHED DATA#####
 #######################################
 
-install.packages("data.table")
-library(data.table)
 
-watersheds_data<- fread(file.choose())
+library(readr)
+watersheds_data <- read_csv("excel tables/lake_watersheds (1).csv")
+View(watersheds_data)
 
 View(watersheds_data)
 names(watersheds_data)
@@ -304,25 +119,7 @@ lake_watersheds_clean <-watersheds_data[,c("lagoslakeid",
   "ws_lat_decdeg",
   "ws_lon_decdeg"
 )]
-View(lake_watersheds_clean)
 
-
-#Upload topten depths data 
-
-zip_file <- file.choose()
-
-unzip(zip_file, list = TRUE)
-
-
-
-library(readr)
-sulfate_topten <- read_csv("sulfate_topten.xlsx")
-View(sulfate_topten)
-
-install.packages("readxl")  # Run only once
-library(readxl)
-
-lake_info <- read_excel(file.choose())
 
 
 
@@ -353,10 +150,12 @@ watersheds_data %>%
     missing_nws_ids = sum(is.na(nws_zoneid))
   )
 
-###########################################
-#####EXPLORING LAKE INFORMATION CSV########
-###########################################
 
+# adding in Lake Information 
+# from LAGOS US LOCUS
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.854.1
+
+# upload  Lake 
 library(dplyr)
 library(readr)
 
@@ -364,23 +163,13 @@ library(readr)
 lake_info <- read_csv("excel tables/lake_information (1).csv")
 View(lake_info)
 
-
-dplyr::n_distinct(lake_info$hu4_zoneid, na.rm = TRUE)
 names(lake_info)
 
 ######################################################################
-##########Creating the data frame for my random forest model#########
+##Creating the data frame for my random forest model data frame######
 ######################################################################
 
-# key ideas I need
-# cut down to only a few variables I can justify 
-# random Forest() cannot use rows with NAs, so the simplest fix is to remove
-# any row that has a missing value in any column. (Fancier options exist,
-# like filling gaps by interpolation, but removing rows is honest and simple.)
-
-# upload my sulfate data I want data from top 10% depths table 
-
-# uploads sulfate top ten 
+#### 1. Cleaning my sulfate top ten data ----
 
 library(readxl)
 sulfate_topten <- read_excel("sulfate_topten.xlsx")
@@ -388,10 +177,8 @@ View(sulfate_topten)
 names(sulfate_topten)
 nrow(sulfate_topten)
 
-######################################################################################
-################Cleaning my data base sulfate top ten cleaning ###############
-##################################################################################
-library(dplyr)
+
+# Seeing how well distributed my data set is 
 
 sulfate_topten %>%
   summarise(
@@ -444,6 +231,7 @@ lake_counts %>%
     ) / sum(n_observations)
   )
 
+# Checking For sensor code ids 
 # Check which parameter IDs are present
 unique(sulfate_data$parameter_id)
 
@@ -453,6 +241,7 @@ unique(sulfate_data$parameter_id)
 sulfate_topten %>%
   count(censorcode, sort = TRUE)
 
+# check how much of my data set has detection limits  
 sulfate_topten %>%
   summarise(
     with_detection_limit =
@@ -461,8 +250,9 @@ sulfate_topten %>%
       sum(is.na(parameter_detectionlimit_value))
   )
 
-library(dplyr)
 
+library(dplyr)
+# see how my results are distributed across my censor codes so I can make a decision on what to keep
 sulfate_topten %>%
   group_by(censorcode) %>%
   summarise(
@@ -475,8 +265,12 @@ sulfate_topten %>%
     .groups = "drop"
   )
 
-library(dplyr)
+# LE5 and LE2 is data that is censored because the values of sulfate are less than the detection limit value 
+# NC2 is data that is above the detection limit value NC4 means that there is no detection limit value
+# because my distribution of lakes was already poorly distributed I was worried about losing more individual lakes data points
+# I decided to keep NC4 and NC2 and Remove LE 2 and LE5 for now. I was also short on time, so in the future I would go through and make a NC2 only dataset
 
+# check one more time to make sure all my censor code data and detection limits line up 
 sulfate_topten %>%
   group_by(censorcode) %>%
   summarise(
@@ -495,7 +289,7 @@ sulfate_topten %>%
     .groups = "drop"
   )
 
-###### decided on data that will be kept
+#drop LE2 and LE4 data
 sulfate_rf_baseline <- sulfate_topten %>%
   filter(censorcode %in% c("NC2", "NC4"))
 
@@ -503,16 +297,16 @@ sulfate_rf_baseline
 
 View(sulfate_rf_baseline)
 
-# Check the remaining data
+# Check the remaining data should have 14279 rows from the NC2 and NC4
 nrow(sulfate_rf_baseline)
-
+# check to see all NC2 and NC4 are removed
 sulfate_rf_baseline %>%
   count(censorcode)
 
 # Check the date range
 range(as.Date(sulfate_data$sample_date), na.rm = TRUE)
-
-library(dplyr)
+      
+# create a back up data frame and remove any empty spaces as well as make a separate date, year,and month column
 
 sulfate_rf_plus_baseline <- sulfate_rf_baseline %>%
   filter(!is.na(so4_mgl)) %>%
@@ -547,17 +341,16 @@ sulfate_rf_plus_baseline <- sulfate_rf_baseline %>%
     sample_depth_flag
   )
 View(sulfate_rf_plus_baseline)
+nrow(sulfate_rf_plus_baseline)
 
 names(sulfate_rf_plus_baseline)
 
 
 
-######################################################################################
-################Adding lake characteristics to my data  ###############
-##################################################################################
+# adding in Lake Information
+# from LAGOS US LOCUS
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.854.1
 
-library(dplyr)
-library(readr)
 
 library(readr)
 lake_info <- read_csv("excel tables/lake_information (1).csv")
@@ -565,7 +358,7 @@ View(lake_info)
 names(lake_info)
 
 
-# Create a smaller lake-information table in R
+# Create a smaller lake information table in R
 
 library(dplyr)
 
@@ -622,8 +415,6 @@ unmatched_lakes <- sulfate_rf_plus_baseline %>%
 # Count unmatched lakes
 nrow(unmatched_lakes)
 
-# View their IDs
-print(unmatched_lakes, n = 45)
 
 class(sulfate_rf_plus_baseline$lagoslakeid)
 class(lake_info_model$lagoslakeid)
@@ -644,15 +435,18 @@ sulfate_topten %>%
 sulfate_rf_plus_baseline %>%
   count(censorcode)
 
-######################################################################################
-################Adding land use data ##############
-##################################################################################
+# adding in Zone Landuse 
+# from LAGOS US GEO
+#https://portal.edirepository.org/nis/mapbrowse?scope=edi&identifier=1136&revision=3
 
+# load in landuse data 
 library(readr)
 zone_landuse <- read_csv("excel tables/zone_landuse.csv")
 View(zone_landuse)
 
 names(zone_landuse)
+
+unique(zone_landuse$spatial_division)
 
 library(dplyr)
 library(stringr)
@@ -665,6 +459,7 @@ zone_landuse %>%
 library(dplyr)
 library(stringr)
 
+# create a data set that only picks watersheds as the spatial division, since I wnat to see hwat drains into each body of water
 nlcd_ws <- zone_landuse %>%
   mutate(
     spatial_division = str_to_lower(
@@ -679,6 +474,7 @@ nlcd_ws <- zone_landuse %>%
     nlcd_year = year
   ) %>%
   select(-spatial_division)
+
 # How many unique watershed zones?
 n_distinct(nlcd_ws$ws_zoneid)
 
@@ -688,24 +484,13 @@ sort(unique(nlcd_ws$nlcd_year))
 # How many records exist for each year?
 nlcd_ws %>%
   count(nlcd_year, sort = FALSE)
-
+# check for duplicate records
 nlcd_ws %>%
   count(ws_zoneid, nlcd_year) %>%
   filter(n > 1)
 
-sulfate_rf_enriched %>%
-  summarise(
-  earliest_year = min(sample_year, na.rm = TRUE),
-    latest_year = max(sample_year, na.rm = TRUE),
-    before_2001 = sum(sample_year < 2001, na.rm = TRUE),
-    years_2001_to_2016 = sum(
-      sample_year >= 2001 & sample_year <= 2016,
-      na.rm = TRUE
-    ),
-    after_2016 = sum(sample_year > 2016, na.rm = TRUE)
-  )
 
-##### there is a gap in my data set. there is only data after 2001 for NLCD for now
+##### there is a gap in my data set. there is only data after 2001 - 2017 for NLCD for now
 ### I will create a random forest with data that starts at 2001 but latter I will add in more NLCD data from another set
 
 library(dplyr)
@@ -723,7 +508,7 @@ sulfate_rf_enriched <- sulfate_rf_enriched %>%
     sample_year = as.integer(sample_year)
   )
 
-# Count unmatched watershed IDs
+# Check for unmatched ws
 sulfate_rf_enriched %>%
   distinct(ws_zoneid) %>%
   filter(!is.na(ws_zoneid)) %>%
@@ -750,10 +535,11 @@ nlcd_ws %>%
   count(ws_zoneid, nlcd_year) %>%
   filter(n > 1)
 
-# Keep a separate copy of the snapshot year for validation
+# Keep a separate copy to reference
 nlcd_ws_join <- nlcd_ws %>%
   mutate(nlcd_year_matched = nlcd_year)
 
+# join data land use data to sulfate data 
 sulfate_nlcd_A_full <- sulfate_with_nlcd_year %>%
   left_join(
     nlcd_ws_join,
@@ -766,6 +552,8 @@ sulfate_nlcd_A_full <- sulfate_with_nlcd_year %>%
     nlcd_year_gap = sample_year - nlcd_year_matched
   )
 
+# combine individual categories. Land cover is very different and I want generalized categories
+# add all Forrest, developed land, and agricultural land together 
 sulfate_nlcd_A_full <- sulfate_nlcd_A_full %>%
   mutate(
     pct_openwater = nlcd_openwater11_pct,
@@ -795,7 +583,7 @@ sulfate_nlcd_A_full <- sulfate_nlcd_A_full %>%
     pct_ice_snow = nlcd_icesnow12_pct
   )
 
-
+# remove an unmatched sulfate data 
 sulfate_nlcd_A_model <- sulfate_nlcd_A_full %>%
   filter(!is.na(nlcd_year_matched))
 
@@ -814,7 +602,7 @@ sulfate_nlcd_A_model %>%
 
 View(sulfate_nlcd_A_model)
 
-#### checking for four unmatched datapoints 
+#### checking for for unmatched data points 
 
 sulfate_nlcd_A_model %>%
   summarise(
@@ -905,8 +693,7 @@ sulfate_nlcd_A_model %>%
 View(sulfate_nlcd_A_model)
 
 names(sulfate_nlcd_A_model)
-
-########### removing landcover variables 
+# removing land cover variables I dont wnat to use
 
 
 library(dplyr)
@@ -945,19 +732,16 @@ sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
 View(sulfate_nlcd_A_model)
 
 
+# adding in Zone atmopshere
+# from LAGOS US GEO Module
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1136.3
 
-
-
-
-########################
-###### atmosphere data###
-############################
-
+# load in data 
 library(readr)
 zone_atmosphere <- read_csv("excel tables/zone_atmosphere.csv")
 View(zone_atmosphere)
 
-
+# work to understand depositions data 
 unique(zone_atmosphere$variable_name)
 zone_atmosphere %>%
   filter(variable_name == "totaldepsulfur_kgperha") %>%
@@ -978,6 +762,7 @@ names(zone_atmosphere)
 unique(zone_atmosphere$variable_name)
 
 # filtering out for wet sulfate
+# I only want because other variables would have less effect on sulfate concentration 
 
 library(dplyr)
 
@@ -1014,13 +799,13 @@ wet_sulfate_deposition %>%
   arrange(year)
 
 names(wet_sulfate_deposition)
-##### 
-########### Join wet_sulfate data to A model
+
+# Join wet_sulfate data to A model
 
 names(sulfate_nlcd_A_model)
 
 library(dplyr)
-
+# rename my variable to match each other and remove any unnecessary data
 wet_sulfate_deposition_clean <- wet_sulfate_deposition %>%
   select(
     zoneid,
@@ -1035,7 +820,7 @@ wet_sulfate_deposition_clean <- wet_sulfate_deposition %>%
   )
 
 View(wet_sulfate_deposition_clean)
-
+# check my type of data before joinig my two datasets 
 class(sulfate_nlcd_A_model$bailey_zoneid)
 class(wet_sulfate_deposition_clean$bailey_zoneid)
 
@@ -1144,9 +929,9 @@ names(sulfate_nlcd_A_model)
 saveRDS(sulfate_nlcd_A_model, "sulfate_nlcd_A_model.rds")
 View(sulfate_nlcd_A_model)
 
-########################################
-##########Precipitation###############
-########################################
+# adding in Zone climate monthly
+# from LAGOS US GEO Module
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1136.3
 
 
 library(readr)
@@ -1159,7 +944,7 @@ names(zone_climate_monthly)
 
 
 library(dplyr)
-
+# reduce my dataset to just what I need 
 climate_ppt <- zone_climate_monthly %>%
   select(
     zoneid,
@@ -1194,6 +979,7 @@ climate_ppt_hu12 <- climate_ppt %>%
 
 View(climate_ppt_hu12)
 
+# join my data together
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   left_join(
     climate_ppt_hu12,
@@ -1205,7 +991,7 @@ sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   )
 
 
-
+# I have a ton of things loaded into here start a new r script to have my environment be more clean and run  better 
 
 
 
