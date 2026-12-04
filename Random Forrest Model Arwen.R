@@ -42,7 +42,7 @@ climate_ppt <- zone_climate_monthly %>%
 
 
 
-# super hard to run dont run unless you have to 
+# super hard to run don't run unless you have to 
 climate_ppt %>%
   count(zoneid, spatial_division, climate_year, climate_month) %>%
   filter(n > 1)
@@ -352,7 +352,7 @@ head(date_lookup$sample_date)
 ls()
 
 #####################################
-###########Chal Data
+###########Chla Data
 
 # adding in Chemistry Limno data 
 # from LAGOS US LIMNO Module 
@@ -397,6 +397,8 @@ chla_data <- chemistry_limno %>%
   )
 summary(chla_data$chla_sample_depth_m)
 names(chla_data)
+
+# visualization of chla A data to better understand it
 
 hist(
   chla_data$chla_sample_depth_m,
@@ -710,6 +712,8 @@ nrow(map_data)
 n_distinct(map_data$lagoslakeid)
 
 
+##### Create RF Model and SHAP Analysis based off of Claude tutorial
+# use same parameters in the tutorial with simple checks that the model was somewhat well fitted due to time constraints 
 
 # ---- 0. Install and load packages --------------------------------
 
@@ -1207,7 +1211,7 @@ p_dep <- ggplot(
 p_dep
 
 #################################### updated labels plots
-# Presentation-friendly variable labels
+
 variable_labels <- c(
   "Log10_Sulfate" = "Log10 Sulfate Concentration",
   "Lake_MaxDepth_m" = "Maximum Lake Depth (m)",

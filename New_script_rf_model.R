@@ -1,18 +1,87 @@
-library(readr)
-sulfate_nlcd_A_model <- read_csv("data/processed/sulfate_nlcd_A_model.csv")
-View(sulfate_nlcd_A_model)
+
+# ---- 1. Load and look at the data -------------------------------------------
+
+rf_data <- sulfate_nlcd_A_model %>%
+  select(
+    so4_mgl,
+    pct_forest,
+    pct_developed,
+    pct_agriculture,
+    wetdepso4_kgperha,
+    prev_month_ppt_mm,
+    lake_waterarea_ha,
+    lake_maxdepth_m,
+    sample_year,
+    month_sin,
+    month_cos
+  )
+View(rf_data)
+head(rf_data)
 
 
-install.packages("data.table")
-library(data.table)
-zone_climate_monthly<- fread(file.choose())
+#Convert wet sulfate deposition to numeric
+rf_data <- rf_data %>%
+  mutate(
+    wetdepso4_kgperha = as.numeric(wetdepso4_kgperha)
+  )
+str(rf_data)
+summary(rf_data)
+colSums(is.na(rf_data))
+nrow(rf_data)
 
-names(zone_climate_monthly)
+# Number of observations before removing missing values
+nrow(rf_data)
+
+# Remove rows with missing values
+rf_data <- na.omit(rf_data)
+
+# Number of observations remaining
+nrow(rf_data)
+table(sulfate_nlcd_A_model$censorcode, useNA = "ifany")
+sulfate_nlcd_A_model %>%
+  group_by(censorcode) %>%
+  summarise(
+    n = n(),
+    min_so4 = min(so4_mgl, na.rm = TRUE),
+    median_so4 = median(so4_mgl, na.rm = TRUE),
+    max_so4 = max(so4_mgl, na.rm = TRUE),
+    mean_so4 = mean(so4_mgl, na.rm = TRUE),
+    min_detection_limit = min(parameter_detectionlimit_value, na.rm = TRUE),
+    max_detection_limit = max(parameter_detectionlimit_value, na.rm = TRUE)
+  )
+sulfate_nlcd_A_model %>%
+  group_by(censorcode) %>%
+  summarise(
+    total = n(),
+    detection_limits_available =
+      sum(!is.na(parameter_detectionlimit_value)),
+    detection_limits_missing =
+      sum(is.na(parameter_detectionlimit_value))
+  )
+
+
+saveRDS(rf_data, "rf_data.rds")
+
+
+write.csv(
+  sulfate_rf_enriched,
+  "data/processed/sulfate_rf_enriched.csv",
+  row.names = FALSE
+)
+
+
+nrow(model_check)
+
+
+nrow(sulfate_nlcd_A_chla_model)
+
 
 
 sulfate_nlcd_A_chla_model <- readRDS(
   "Backup_sulfate_nlcd_A_chla_model.rds"
 )
+
+View(sulfate_nlcd_A_chla_model)
 ############################## Log Transform data 
 names(sulfate_nlcd_A_chla_model)
 
