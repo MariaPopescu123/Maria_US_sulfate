@@ -14,15 +14,15 @@ View(sulfate_nlcd_A_model)
 ##########Precipitation###############
 ########################################
 
-install.packages("data.table")
-library(data.table)
-zone_climate_monthly<- fread(file.choose())
 
-names(climate)
+# adding in Zone climate monthly
+# from LAGOS US GEO Module
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1136.3
+
 
 library(readr)
 zone_climate_monthly <- read_csv("excel tables/zone_climate_monthly.csv")
-#Viene_climate_monthly)
+
 
 names(zone_climate_monthly)
 
@@ -30,7 +30,7 @@ names(zone_climate_monthly)
 
 
 library(dplyr)
-
+# reduce size of climate monthly data to make it run faster 
 climate_ppt <- zone_climate_monthly %>%
   select(
     zoneid,
@@ -42,7 +42,7 @@ climate_ppt <- zone_climate_monthly %>%
 
 
 
-
+# super hard to run dont run unless you have to 
 climate_ppt %>%
   count(zoneid, spatial_division, climate_year, climate_month) %>%
   filter(n > 1)
@@ -65,6 +65,7 @@ climate_ppt_hu12 <- climate_ppt %>%
 
 View(climate_ppt_hu12)
 
+# join climate data 
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   left_join(
     climate_ppt_hu12,
@@ -78,37 +79,12 @@ sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
 View(sulfate_nlcd_A_model)
 
 
-
-################# breaking up data based on lake depth ##############
-
-# Get the range of lake depths
-range(sulfate_nlcd_A_model$lake_maxdepth_m, na.rm = TRUE)
-
-
-summary(sulfate_nlcd_A_model$lake_maxdepth_m)
-
-range(sulfate_nlcd_A_model$lake_maxdepth_m, na.rm = TRUE)
-
-quantile(
-  sulfate_nlcd_A_model$lake_maxdepth_m,
-  probs = c(0, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99, 1),
-  na.rm = TRUE
-)
+# adding in Cluster Information Limno
+# lake surface area is variable I want to add
+# from LAGOS US LIMNO Module 
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1136.3
 
 
-library(ggplot2)
-
-ggplot(sulfate_nlcd_A_model,
-       aes(x = lake_maxdepth_m)) +
-  geom_histogram(bins = 40, fill = "steelblue", color = "white") +
-  labs(
-    title = "Distribution of Maximum Depth",
-    x = "Lake Depth in m",
-    y = "Number of Lakes"
-  ) +
-  theme_minimal()
-
-################ADDING IN LAKE SURFACE AREA############
 library(readr)
 cluster_information_limno <- read_csv("cluster_information_limno.csv")
 View(cluster_information_limno)
@@ -116,7 +92,7 @@ names(cluster_information_limno)
 
 
 library(dplyr)
-
+# pick only important variables for lake area 
 lake_area <- cluster_information_limno %>%
   select(
     lagoslakeid,
@@ -136,7 +112,7 @@ quantile(
   na.rm = TRUE
 )
 
-#### join my data set 
+# join my data set with lake area 
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   left_join(
     lake_area,
@@ -164,8 +140,11 @@ cluster_information_limno %>%
   filter(n_area_values > 1)
 
 ########################################################
-###### setting precip data to one month ahead############
+# setting precipitation  data to one month ahead#######
 #######################################################
+# my mentor recommended trying this however how I joined the data so it may be more than or less than one month. 
+# This is where I started running out of time to get enough variable into data set data set
+
 library(dplyr)
 
 precip_monthly <- zone_climate_monthly %>%
@@ -182,7 +161,7 @@ names(precip_monthly)
 unique(zone_climate_monthly$spatial_division)
 
 names(sulfate_nlcd_A_model)
-
+# adjusts year and month so that precipitation from previous month is matched instead of current month
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   mutate(
     precip_year = if_else(sample_month == 1,
@@ -194,17 +173,7 @@ sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   )
 
 
-sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
-  left_join(
-    precip_monthly,
-    by = c(
-      "hu12_zoneid",
-      "precip_year" = "climate_year",
-      "precip_month" = "climate_month"
-    )
-  ) %>%
-  rename(prev_month_ppt_mm = climate_ppt_mm)
-
+# Check to make sure everything is ready to do correct join
 summary(sulfate_nlcd_A_model$prev_month_ppt_mm)
 
 sum(is.na(sulfate_nlcd_A_model$prev_month_ppt_mm))
@@ -214,6 +183,7 @@ names(precip_monthly)
 
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   select(-climate_ppt_mm)
+# do left join to add correct precipitation data 
 
 sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
   left_join(
@@ -230,6 +200,8 @@ summary(sulfate_nlcd_A_model$prev_month_ppt_mm)
 
 sum(is.na(sulfate_nlcd_A_model$prev_month_ppt_mm))
 nrow(sulfate_nlcd_A_model)
+
+# save an updated sulfate model
 
 saveRDS(
   sulfate_nlcd_A_model,
@@ -254,19 +226,15 @@ saveRDS(
 sulfate_nlcd_A_model <- readRDS("sulfate_nlcd_A_model.rds")
 na
 View(sulfate_nlcd_A_model)
-# Create cyclical month variables
-sulfate_nlcd_A_model <- sulfate_nlcd_A_model %>%
-  mutate(
-    month_sin = sin(2 * pi * (sample_month - 1) / 12),
-    month_cos = cos(2 * pi * (sample_month - 1) / 12)
-  )
 
-nrow(sulfate_nlcd_A_model)
-names(sulfate_nlcd_A_model)
 
 ########################################################
 ###### adding in dates data############
 #######################################################
+
+# adding in Chemistry Limno data
+# from LAGOS US LIMNO Module 
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1439.5
 
 # Load into a separate object so nothing gets overwritten
 model_check <- readRDS(
@@ -284,7 +252,7 @@ original_check <- readRDS(
 dim(original_check)
 
 names(original_check)
-
+#non13rc
 
 
 sapply(
@@ -350,6 +318,11 @@ saveRDS(
 )
 
 
+# adding in Chemistry Limno data
+# from LAGOS US LIMNO Module 
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1439.5
+#  had to use file.choose path due to file size.
+# all data is publicly available and easy to find on US LAGOS and link is provided above
 library(readxl)
 
 dates_data <- read_excel(file.choose())
@@ -380,6 +353,12 @@ ls()
 
 #####################################
 ###########Chal Data
+
+# adding in Chemistry Limno data 
+# from LAGOS US LIMNO Module 
+#https://portal.edirepository.org/nis/mapbrowse?packageid=edi.1439.5
+#  had to use file.choose path due to file size.
+# all data is publicly available and easy to find on US LAGOS and link is provided above
 library(data.table)
 
 library(data.table)
@@ -641,498 +620,334 @@ names(sulfate_nlcd_A_chla_model)
   
 
 
-####################
-########working with sulfate data#
-
-
-#### checking why my shap results for sulf turned data lower 
-
+######################### Log Transform data 
 names(sulfate_nlcd_A_chla_model)
 
-class(sulfate_nlcd_A_chla_model$wetdepso4_kgperha)
-
-class(sulfate_nlcd_A_chla_model$so4_mgl)
-
-
-sulfate_check <- sulfate_nlcd_A_chla_model %>%
-  mutate(
-    wetdepso4_kgperha = as.numeric(wetdepso4_kgperha)
-  )
-
-class(sulfate_check$wetdepso4_kgperha)
-
-summary(sulfate_check$wetdepso4_kgperha)
-sum(is.na(sulfate_check$wetdepso4_kgperha))
-
-sum(is.na(sulfate_nlcd_A_chla_model$wetdepso4_kgperha))
-
-
-cor(
-  sulfate_check$wetdepso4_kgperha,
-  sulfate_check$so4_mgl,
-  use = "complete.obs",
-  method = "spearman"
-)
-
-sum(complete.cases(
-  sulfate_check$wetdepso4_kgperha,
-  sulfate_check$so4_mgl
-))
+sulfate_nlcd_A_model %>%
+  arrange(desc(sO4_mgl)) %>%
+  slice_head(n = 10)
 
 
 library(dplyr)
 
-yearly_sulfate <- sulfate_check %>%
-  group_by(sample_year) %>%
-  summarise(
-    n = n(),
-    mean_deposition = mean(wetdepso4_kgperha, na.rm = TRUE),
-    mean_sulfate = mean(so4_mgl, na.rm = TRUE),
-    median_sulfate = median(so4_mgl, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
-  arrange(sample_year)
+sulfate_nlcd_A_chla_model <- sulfate_nlcd_A_chla_model %>%
+  mutate(
+    log_so4_mgl = log10(so4_mgl)
+  )
+summary(sulfate_nlcd_A_chla_model$so4_mgl)
 
-print(yearly_sulfate, n = Inf)
+summary(sulfate_nlcd_A_chla_model$log_so4_mgl)
 
-install.packages("ggplot2") # Only needed if not already installed
-
-library(ggplot2)
-
-ggplot(yearly_sulfate, aes(x = sample_year, y = mean_deposition)) +
-  geom_line() +
-  geom_point() +
-  labs(
-    title = "Wet Sulfate Deposition Over Time",
-    x = "Sampling Year",
-    y = "Mean Wet Sulfate Deposition (kg/ha)"
-  ) +
-  theme_minimal()
-
-ggplot(yearly_sulfate, aes(x = sample_year, y = median_sulfate)) +
-  geom_line() +
-  geom_point() +
-  labs(
-    title = "Median Lake Sulfate Over Time",
-    x = "Sampling Year",
-    y = "Median Sulfate (mg/L)"
-  ) +
-  theme_minimal()
+par(mfrow = c(1, 2))
 
 
-yearly_correlations <- sulfate_check %>%
-  group_by(sample_year) %>%
-  summarise(
-    n = sum(complete.cases(
-      wetdepso4_kgperha,
-      so4_mgl
-    )),
-    correlation = cor(
-      wetdepso4_kgperha,
-      so4_mgl,
-      method = "spearman",
-      use = "complete.obs"
-    ),
-    .groups = "drop"
+# view results of log transformed data 
+
+hist(sulfate_nlcd_A_chla_model$so4_mgl,
+     breaks = 50,
+     main = "Original Sulfate",
+     xlab = "Sulfate (mg/L)")
+
+hist(sulfate_nlcd_A_chla_model$log_so4_mgl,
+     breaks = 50,
+     main = "Log10-Transformed Sulfate",
+     xlab = "Log10 Sulfate")
+
+par(mfrow = c(1, 1))
+
+
+library(dplyr)
+
+sulfate_nlcd_A_chla_model <- sulfate_nlcd_A_chla_model %>%
+  mutate(
+    sample_date = as.Date(sample_date),
+    Day_of_Year = as.numeric(format(sample_date, "%j"))
+  )
+names(sulfate_nlcd_A_chla_model)
+
+sulfate_nlcd_A_chla_model <- sulfate_nlcd_A_chla_model %>%
+  mutate(
+    Seasonal_Timing = sin(2 * pi * Day_of_Year / 365.25)
   )
 
+library(dplyr)
 
+model_saved_sulfate_chla <- sulfate_nlcd_A_chla_model
+names(model_saved_sulfate_chla)
 
-print(yearly_correlations, n = Inf)
+library(dplyr)
 
+nrow(model_saved_sulfate_chla)
 
-regional_correlations <- sulfate_check %>%
-  group_by(hu4_zoneid) %>%
-  summarise(
-    n = sum(complete.cases(
-      wetdepso4_kgperha,
-      so4_mgl
-    )),
-    correlation = cor(
-      wetdepso4_kgperha,
-      so4_mgl,
-      method = "spearman",
-      use = "complete.obs"
-    ),
-    .groups = "drop"
+map_data <- model_saved_sulfate_chla %>%
+  select(
+    lagoslakeid,
+    cluster_lat_dd,
+    cluster_lon_dd,
+    so4_mgl,
+    log_so4_mgl
   ) %>%
-  filter(n >= 20) %>%
-  arrange(correlation)
+  distinct(lagoslakeid, .keep_all = TRUE) %>%
+  filter(
+    !is.na(cluster_lat_dd),
+    !is.na(cluster_lon_dd)
+  )
 
-print(regional_correlations, n = Inf)
-
-library(ggplot2)
-
-ggplot(
-  regional_correlations,
-  aes(x = correlation)
-) +
-  geom_histogram(
-    bins = 15,
-    color = "black"
-  ) +
-  geom_vline(
-    xintercept = 0,
-    linetype = "dashed"
-  ) +
-  labs(
-    title = "Regional Variation in Deposition-Sulfate Relationships",
-    x = "Spearman Correlation",
-    y = "Number of HUC4 Regions"
-  ) +
-  theme_minimal()
+nrow(map_data)
 
 
-selected_regions <- c(
-  "hu4_116",
-  "hu4_149",
-  "hu4_12",
-  "hu4_5"
+write.csv(
+  map_data,
+  "sulfate_lake_map.csv",
+  row.names = FALSE
 )
 
-regional_plot_data <- sulfate_check %>%
-  filter(hu4_zoneid %in% selected_regions)
-
-ggplot(
-  regional_plot_data,
-  aes(
-    x = wetdepso4_kgperha,
-    y = so4_mgl
-  )
-) +
-  geom_point(alpha = 0.35) +
-  geom_smooth(
-    method = "loess",
-    color = "red"
-  ) +
-  facet_wrap(~hu4_zoneid, scales = "free") +
-  labs(
-    title = "Regional Deposition vs. Lake Sulfate",
-    x = "Wet Sulfate Deposition (kg/ha)",
-    y = "Lake Sulfate (mg/L)"
-  ) +
-  theme_minimal()
+getwd()
 
 
-regional_correlations <- sulfate_check %>%
-  group_by(hu4_zoneid) %>%
-  summarise(
-    n = sum(complete.cases(
-      wetdepso4_kgperha,
-      so4_mgl
-    )),
-    correlation = cor(
-      wetdepso4_kgperha,
-      so4_mgl,
-      method = "spearman",
-      use = "complete.obs"
-    ),
-    .groups = "drop"
-  ) %>%
-  filter(n >= 20) %>%
-  arrange(correlation)
+nrow(map_data)
 
-print(regional_correlations, n = Inf)
-
-ggplot(
-  sulfate_check,
-  aes(
-    x = pct_forest,
-    y = so4_mgl
-  )
-) +
-  geom_point(alpha = 0.2) +
-  geom_smooth(method = "loess", color = "blue") +
-  labs(
-    title = "Forest Cover vs. Lake Sulfate",
-    x = "Forest Cover (%)",
-    y = "Lake Sulfate (mg/L)"
-  ) +
-  theme_minimal()
+n_distinct(map_data$lagoslakeid)
 
 
-ggplot(
-  sulfate_check,
-  aes(
-    x = pct_forest,
-    y = so4_mgl
-  )
-) +
-  geom_point(alpha = 0.2) +
-  geom_smooth(method = "loess", color = "blue") +
-  labs(
-    title = "Forest Cover vs. Lake Sulfate",
-    x = "Forest Cover (%)",
-    y = "Lake Sulfate (mg/L)"
-  ) +
-  theme_minimal()
-ggplot(
-  sulfate_check,
-  aes(
-    x = cluster_lon_dd,
-    y = cluster_lat_dd,
-    color = wetdepso4_kgperha
-  )
-) +
-  geom_point(alpha = 0.6) +
-  scale_color_viridis_c() +
-  labs(
-    title = "Geographic Distribution of Wet Sulfate Deposition",
-    x = "Longitude",
-    y = "Latitude",
-    color = "Wet Deposition"
-  ) +
-  theme_minimal()
 
-ggplot(
-  sulfate_check,
-  aes(
-    x = cluster_lon_dd,
-    y = cluster_lat_dd,
-    color = so4_mgl
-  )
-) +
-  geom_point(alpha = 0.6) +
-  scale_color_viridis_c(
-    trans = "log10"
-  ) +
-  labs(
-    title = "Geographic Distribution of Lake Sulfate",
-    x = "Longitude",
-    y = "Latitude",
-    color = "Sulfate (mg/L)"
-  ) +
-  theme_minimal()
+# ---- 0. Install and load packages --------------------------------
 
-ggplot(
-  sulfate_check,
-  aes(
-    x = cluster_lon_dd,
-    y = cluster_lat_dd,
-    color = so4_mgl
-  )
-) +
-  geom_point(alpha = 0.6) +
-  scale_color_viridis_c(
-    trans = "log10"
-  ) +
-  labs(
-    title = "Geographic Distribution of Lake Sulfate",
-    x = "Longitude",
-    y = "Latitude",
-    color = "Sulfate (mg/L)"
-  ) +
-  theme_minimal()
+pkgs <- c(
+  "dplyr",
+  "randomForest",
+  "fastshap",
+  "ggplot2",
+  "ggbeeswarm"
+)
 
-regional_comparison <- sulfate_check %>%
-  filter(
-    hu4_zoneid %in% c(
-      "hu4_116",
-      "hu4_149",
-      "hu4_12",
-      "hu4_5"
-    )
-  ) %>%
-  group_by(hu4_zoneid) %>%
-  summarise(
-    observations = n(),
-    unique_lakes = n_distinct(lagoslakeid),
-    
-    mean_sulfate = mean(so4_mgl, na.rm = TRUE),
-    median_sulfate = median(so4_mgl, na.rm = TRUE),
-    
-    mean_deposition = mean(
-      wetdepso4_kgperha, na.rm = TRUE
-    ),
-    
-    mean_forest = mean(pct_forest, na.rm = TRUE),
-    mean_agriculture = mean(pct_agriculture, na.rm = TRUE),
-    mean_developed = mean(pct_developed, na.rm = TRUE),
-    
-    mean_depth = mean(lake_maxdepth_m, na.rm = TRUE),
-    
-    .groups = "drop"
-  )
-
-print(regional_comparison)
-
-sulfate_check %>%
-  filter(
-    hu4_zoneid %in% c(
-      "hu4_116",
-      "hu4_149",
-      "hu4_12",
-      "hu4_5"
-    )
-  ) %>%
-  count(hu4_zoneid, lagoslakeid, name = "measurements") %>%
-  arrange(hu4_zoneid, desc(measurements))
-
-# ---- 0nstall and load packages -------------------------------------------
-# You only need to install packages once per computer. The line below installs
-# anything that is missing, then library() loads them for this session.
-
-pkgs <- c("randomForest", # builds the random forest model
-          "fastshap",     # calculates SHAP values for any model
-          "ggplot2",      # makes the plots
-          "ggbeeswarm")   # makes the "beeswarm" SHAP summary plot
 missing <- pkgs[!pkgs %in% rownames(installed.packages())]
 if (length(missing) > 0) install.packages(missing)
 
+library(dplyr)
 library(randomForest)
 library(fastshap)
 library(ggplot2)
 library(ggbeeswarm)
 
-# Random forests and SHAP both use random numbers. Setting a "seed" makes the
-# random numbers the same every time, so you get the same answer as your
-# classmates (and as yourself next week).
 set.seed(123)
 
 
-# ---- 1. Load and look at the data -------------------------------------------
-
-rf_data <- sulfate_nlcd_A_model %>%
-  select(
-    so4_mgl,
-    pct_forest,
-    pct_developed,
-    pct_agriculture,
-    wetdepso4_kgperha,
-    prev_month_ppt_mm,
-    lake_waterarea_ha,
-    lake_maxdepth_m,
-    sample_year,
-    month_sin,
-    month_cos
+# ---- 1. Prepare the sulfate dataset -------------------------------
+nrow(sulfate_nlcd_A_chla_model)
+rf_data <- sulfate_nlcd_A_chla_model %>%
+  transmute(
+    Log10_Sulfate = log10(so4_mgl),
+    Forest_Cover_pct = pct_forest,
+    Developed_Land_pct = pct_developed,
+    Agricultural_Land_pct = pct_agriculture,
+    Wet_Sulfate_Deposition_kg_ha = wetdepso4_kgperha,
+    Chlorophyll_a_ug_L = chla_ugl,
+    Previous_Month_Precipitation_mm = prev_month_ppt_mm,
+    Lake_Surface_Area_ha = lake_waterarea_ha,
+    Lake_Maximum_Depth_m = lake_maxdepth_m,
+    Day_of_Year = as.numeric(format(as.Date(sample_date), "%j"))
   )
-View(rf_data)
-head(rf_data)
 
-
-#Convert wet sulfate deposition to numeric
-rf_data <- rf_data %>%
-  mutate(
-    wetdepso4_kgperha = as.numeric(wetdepso4_kgperha)
-  )
-str(rf_data)
-summary(rf_data)
-colSums(is.na(rf_data))
-nrow(rf_data)
-
-# Number of observations before removing missing values
-nrow(rf_data)
-
-# Remove rows with missing values
 rf_data <- na.omit(rf_data)
-
-# Number of observations remaining
 nrow(rf_data)
-table(sulfate_nlcd_A_model$censorcode, useNA = "ifany")
-sulfate_nlcd_A_model %>%
-  group_by(censorcode) %>%
-  summarise(
-    n = n(),
-    min_so4 = min(so4_mgl, na.rm = TRUE),
-    median_so4 = median(so4_mgl, na.rm = TRUE),
-    max_so4 = max(so4_mgl, na.rm = TRUE),
-    mean_so4 = mean(so4_mgl, na.rm = TRUE),
-    min_detection_limit = min(parameter_detectionlimit_value, na.rm = TRUE),
-    max_detection_limit = max(parameter_detectionlimit_value, na.rm = TRUE)
-  )
-sulfate_nlcd_A_model %>%
-  group_by(censorcode) %>%
-  summarise(
-    total = n(),
-    detection_limits_available =
-      sum(!is.na(parameter_detectionlimit_value)),
-    detection_limits_missing =
-      sum(is.na(parameter_detectionlimit_value))
-  )
-####################
-###########build my RF###########
-#####################################
 
 set.seed(123)
 
 rf <- randomForest(
-  so4_mgl ~ .,
+  Log10_Sulfate ~ .,
   data = rf_data,
   ntree = 500,
   importance = TRUE
 )
 
-rf
-######################### Evaluate Model Performance 
-# Out-of-bag R-squared
-oob_r2 <- rf$rsq[length(rf$rsq)]
+# ---- 2. Check missing values --------------------------------------
+
+colSums(is.na(rf_data))
+
+# Number of observations before removing missing values
+nrow(rf_data)
+
+# Remove observations with missing predictors or response
+rf_data <- na.omit(rf_data)
+
+# Check final sample size
+nrow(rf_data)
+
+# Check sulfate distribution on log scale
+summary(rf_data$Log10_Sulfate)
+
+
+# ---- 3. Build random forest model ---------------------------------
+
+set.seed(123)
+
+rf <- randomForest(
+  Log10_Sulfate ~ .,
+  data = rf_data,
+  ntree = 500,
+  importance = TRUE
+)
+
+print(rf)
+
+
+# ---- 4. Evaluate model performance --------------------------------
+ls()
+print(rf)
+names(rf)
+
+rfrsq <- tail(rf$rsq, 1)
+
+rfrsq
+
+# OOB R-squared
+rfrsq <- tail(rf$rsq, 1)
+
+# OOB MSE
+rfmse <- tail(rf$mse, 1)
+
+# OOB RMSE
+rfrmse <- sqrt(rfmse)
+
+# Print results
+rfrsq
+rfmse
+rfrmse
+
+oob_r2 <- rfrsq[length(rfrsq)]
+
+oob_mse <- rfmse[length(rfmse)]
+
+oob_rmse <- sqrt(oob_mse)
 
 cat("OOB R-squared:", round(oob_r2, 3), "\n")
 
-# Out-of-bag mean squared error
-oob_mse <- rf$mse[length(rf$mse)]
+cat("OOB MSE (log scale):", round(oob_mse, 4), "\n")
 
-cat("OOB MSE:", round(oob_mse, 3), "\n")
+cat("OOB RMSE (log scale):", round(oob_rmse, 4), "\n")
 
-# Out-of-bag RMSE
-oob_rmse <- sqrt(oob_mse)
 
-cat("OOB RMSE:", round(oob_rmse, 3), "mg/L\n")
+# ---- 5. Variable importance ----------------------------------------
 
-quantile(
-  rf_data$so4_mgl,
-  probs = c(0, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99, 1),
-  na.rm = TRUE
+imp <- importance(rf, type = 1)
+
+imp <- imp[order(imp[, 1], decreasing = TRUE), ]
+
+print(imp)
+
+varImpPlot(
+  rf,
+  type = 1,
+  main = "Random Forest Variable Importance: Lake Sulfate"
 )
-summary(rf_data$so4_mgl)
+
+imp <- importance(rf, type = 1)
+
+rownames(imp) <- gsub("_", " ", rownames(imp))
+
+imp <- imp[order(imp[, 1], decreasing = TRUE), ]
+
+print(imp)
+
+varImpPlot(
+  rf,
+  type = 1,
+  main = "Random Forest Variable Importance: Lake Sulfate"
+)
+#####################updated cleaner names Section 5 ###################################################
+
+
+# ---- 5. Variable importance ----------------------------------------
+
+# Extract permutation importance (%IncMSE)
+imp <- importance(rf, type = 1)
+
+# Convert to data frame
+imp_df <- data.frame(
+  Variable = rownames(imp),
+  Importance = imp[, 1]
+)
+
+# Clean variable labels
+imp_df$Variable <- gsub("_", " ", imp_df$Variable)
+
+# Make labels more presentation-friendly
+imp_df$Variable <- gsub("Forest Cover pct", "Forest Cover (%)", imp_df$Variable)
+imp_df$Variable <- gsub("Developed Land pct", "Developed Land (%)", imp_df$Variable)
+imp_df$Variable <- gsub("Agricultural Land pct", "Agricultural Land (%)", imp_df$Variable)
+imp_df$Variable <- gsub("Wet Sulfate Deposition kg ha", "Wet Sulfate Deposition (kg/ha)", imp_df$Variable)
+imp_df$Variable <- gsub("Chlorophyll a ug L", "Chlorophyll-a (µg/L)", imp_df$Variable)
+imp_df$Variable <- gsub("Previous Month Precipitation mm", "Previous Month Precipitation (mm)", imp_df$Variable)
+imp_df$Variable <- gsub("Lake Surface Area ha", "Lake Surface Area (ha)", imp_df$Variable)
+imp_df$Variable <- gsub("Lake Maximum Depth m", "Lake Maximum Depth (m)", imp_df$Variable)
+imp_df$Variable <- gsub("Day of Year", "Day of Year", imp_df$Variable)
+
+# Order variables by importance
+imp_df <- imp_df[order(imp_df$Importance), ]
+
+# Plot
+library(ggplot2)
+
+ggplot(imp_df, aes(x = Importance, y = reorder(Variable, Importance))) +
+  geom_col(fill = "steelblue", width = 0.7) +
+  labs(
+    title = "Random Forest Variable Importance",
+    subtitle = "Permutation importance (%IncMSE)",
+    x = "% Increase in Mean Squared Error",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 13) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16),
+    plot.subtitle = element_text(size = 11),
+    axis.text = element_text(color = "black"),
+    panel.grid.major.y = element_blank()
+  )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# ---- 6. Plot random forest error -----------------------------------
 
 plot(
   rf,
   main = "Random Forest: OOB Error vs. Number of Trees"
 )
 
-############# Variable importance 
-# Calculate variable importance
-imp <- importance(rf, type = 1)
 
-# Sort from most important to least important
-imp <- imp[order(imp[, 1], decreasing = TRUE), ]
-
-imp
-
-varImpPlot(
-  rf,
-  type = 1,
-  main = "Sulfate Random Forest Variable Importance"
-)
-
-###################################
-########Calculate SHAP values######
+# ---- 7. Prepare data for SHAP --------------------------------------
 
 # Select predictors only
 X <- rf_data %>%
-  select(-so4_mgl)
+  select(-Log10_Sulfate)
 
-# Take a random sample for SHAP
+# Select sample for SHAP calculations
 set.seed(123)
 
 X_shap <- X %>%
   slice_sample(n = min(1000, nrow(X)))
 
-# Prediction function required by fastshap
+# Prediction function
 pred_fun <- function(object, newdata) {
   predict(object, newdata = newdata)
 }
 
-# Calculate SHAP values
-install.packages(
-  "fastshap",
-  repos = c(
-    "https://bgreenwell.r-universe.dev",
-    "https://cloud.r-project.org"
-  )
-)
-library(fastshap)
+
+# ---- 8. Calculate SHAP values --------------------------------------
+
+set.seed(123)
+
 shap <- fastshap::explain(
   object = rf,
   X = X,
@@ -1146,79 +961,74 @@ shap <- as.data.frame(shap)
 
 head(shap)
 
-# rank variables sing SHAP
+
+# ---- 9. Rank variables using SHAP ----------------------------------
+
 shap_rank <- data.frame(
   variable = names(shap),
-  mean_abs_shap = sapply(shap, function(x) mean(abs(x)))
-)
-
-shap_rank <- shap_rank %>%
+  mean_abs_shap = sapply(
+    shap,
+    function(x) mean(abs(x))
+  )
+) %>%
   arrange(desc(mean_abs_shap))
 
-shap_rank
+print(shap_rank)
 
-# create a SHAP beeswarm plot
+
+# ---- 10. Create SHAP plotting dataset ------------------------------
+
 shap_long <- data.frame(
   variable = rep(names(X_shap), each = nrow(X_shap)),
   value = unlist(X_shap, use.names = FALSE),
   shap = unlist(shap, use.names = FALSE)
 )
 
-# Rank variables
-shap_rank <- shap_rank %>%
-  arrange(desc(mean_abs_shap))
+# Standardize predictor values for color scale
 
+sapply(X_shap, class)
+
+X_shap$Wet_Sulfate_Deposition_kg_ha <- as.numeric(
+  X_shap$Wet_Sulfate_Deposition_kg_ha
+)
+sapply(X_shap, class)
+shap_long <- data.frame(
+  variable = rep(names(X_shap), each = nrow(X_shap)),
+  value = unlist(X_shap, use.names = FALSE),
+  shap = as.vector(shap)
+)
+
+
+
+shap_long$value_z <- ave(
+  shap_long$value,
+  shap_long$variable,
+  FUN = function(v) {
+    as.numeric(scale(v))
+  }
+)
+
+# Order variables by SHAP importance
 shap_long$variable <- factor(
   shap_long$variable,
   levels = rev(shap_rank$variable)
 )
 
-# Standardize predictor values for plotting
-exists("shap")
-exists("X_shap")
-shap_long <- data.frame(
-  variable = rep(names(X_shap), each = nrow(X_shap)),
-  value = unlist(X_shap, use.names = FALSE),
-  shap = unlist(shap, use.names = FALSE)
-)
-shap_long$value_z <- ave(
-  shap_long$value,
-  shap_long$variable,
-  FUN = function(v) as.numeric(scale(v))
-)
 
-#Create a SHAP beeswarm plot
-shap_long <- data.frame(
-  variable = rep(names(X_shap), each = nrow(X_shap)),
-  value = unlist(X_shap, use.names = FALSE),
-  shap = unlist(shap, use.names = FALSE)
-)
-
-# Rank variables
-shap_rank <- shap_rank %>%
-  arrange(desc(mean_abs_shap))
-
-shap_long$variable <- factor(
-  shap_long$variable,
-  levels = rev(shap_rank$variable)
-)
-
-# Standardize predictor values for plotting
-shap_long$value_z <- ave(
-  shap_long$value,
-  shap_long$variable,
-  FUN = function(v) as.numeric(scale(v))
-)
-
-# make plot 
-install.packages("ggbeeswarm")
-library(ggbeeswarm)
+# ---- 11. SHAP beeswarm plot ----------------------------------------
 p_bee <- ggplot(
   shap_long,
-  aes(x = shap, y = variable, color = value_z)
+  aes(
+    x = shap,
+    y = variable
+  )
 ) +
-  geom_vline(xintercept = 0, color = "grey60") +
+  geom_vline(
+    xintercept = 0,
+    color = "grey60"
+  ) +
   geom_quasirandom(
+    aes(color = value_z),
     orientation = "y",
     size = 1.5,
     width = 0.3
@@ -1227,24 +1037,98 @@ p_bee <- ggplot(
     low = "#2166AC",
     mid = "grey85",
     high = "#B2182B",
-    name = "Predictor value"
+    name = "Standardized\npredictor value"
   ) +
   labs(
     title = "SHAP Summary: Predictors of Lake Sulfate",
-    x = "SHAP value (mg/L)",
+    x = "SHAP value (log10 sulfate scale)",
     y = NULL
   ) +
   theme_bw()
 
 print(p_bee)
 
-##############SHAP dependence plots
+
+dim(shap)
+
+dim(X_shap)
+
+dim(shap_long)
+
+length(shap_long$shap)
+
+length(shap_long$value_z)
+
+length(shap_long$variable)
+
+class(shap)
+str(shap)
+head(shap)
+
+shap_long <- data.frame(
+  variable = rep(names(X_shap), each = nrow(X_shap)),
+  value = unlist(X_shap, use.names = FALSE),
+  shap = as.vector(as.matrix(shap))
+)
+
+shap_long$value_z <- ave(
+  shap_long$value,
+  shap_long$variable,
+  FUN = function(v) as.numeric(scale(v))
+)
+
+dim(shap_long)
+
+summary(shap_long$shap)
+
+length(shap_long$shap)
+
+p_bee <- ggplot(
+  shap_long,
+  aes(x = shap, y = variable)
+) +
+  geom_vline(
+    xintercept = 0,
+    color = "grey60"
+  ) +
+  geom_quasirandom(
+    aes(color = value_z),
+    orientation = "y",
+    size = 1.5,
+    width = 0.3
+  ) +
+  scale_color_gradient2(
+    low = "#2166AC",
+    mid = "grey85",
+    high = "#B2182B",
+    name = "Standardized\npredictor value"
+  ) +
+  labs(
+    title = "SHAP Summary: Predictors of Lake Sulfate",
+    x = "SHAP value (log10 sulfate scale)",
+    y = NULL
+  ) +
+  theme_bw()
+
+print(p_bee)
+
+
+
+
+
+# ---- 12. SHAP dependence plots ------------------------------------
 
 p_dep <- ggplot(
   shap_long,
-  aes(x = value, y = shap)
+  aes(
+    x = value,
+    y = shap
+  )
 ) +
-  geom_hline(yintercept = 0, color = "grey60") +
+  geom_hline(
+    yintercept = 0,
+    color = "grey60"
+  ) +
   geom_point(alpha = 0.5) +
   geom_smooth(
     method = "loess",
@@ -1258,61 +1142,459 @@ p_dep <- ggplot(
   labs(
     title = "SHAP Dependence Plots",
     x = "Predictor value",
-    y = "SHAP value (mg/L)"
+    y = "SHAP value (log10 sulfate scale)"
   ) +
   theme_bw()
 
+
+
+
+
+
 print(p_dep)
 
-###########################Save your model and results  
-# Save the random forest model
-saveRDS(rf, "sulfate_random_forest.rds")
+names(rf_data)
 
-# Save variable importance
-write.csv(
-  imp,
-  "sulfate_variable_importance.csv"
+
+p_dep <- ggplot(
+  shap_long,
+  aes(
+    x = value,
+    y = shap
+  )
+) +
+  geom_hline(
+    yintercept = 0,
+    color = "grey60",
+    linewidth = 0.6,
+    linetype = "dashed"
+  ) +
+  geom_point(
+    alpha = 0.35,
+    size = 1
+  ) +
+  geom_smooth(
+    method = "loess",
+    formula = y ~ x,
+    color = "blue",
+    linewidth = 1.1,
+    se = FALSE
+  ) +
+  facet_wrap(
+    ~ variable,
+    scales = "free_x"
+  ) +
+  labs(
+    title = "SHAP Dependence Plots",
+    subtitle = "Environmental predictors of lake sulfate concentrations",
+    x = "Predictor value",
+    y = "SHAP value (log10 sulfate scale)"
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(
+      size = 16,
+      face = "bold"
+    ),
+    strip.text = element_text(
+      size = 10,
+      face = "bold"
+    ),
+    axis.title = element_text(size = 11),
+    axis.text = element_text(size = 9)
+  )
+
+p_dep
+
+#################################### updated labels plots
+# Presentation-friendly variable labels
+variable_labels <- c(
+  "Log10_Sulfate" = "Log10 Sulfate Concentration",
+  "Lake_MaxDepth_m" = "Maximum Lake Depth (m)",
+  "Previous_Month_PPT_mm" = "Previous Month Total Precipitation (mm)",
+  "wetdepso4_kgperha" = "Wet Sulfate Deposition (kg/ha)",
+  "lake_waterarea_ha" = "Lake Surface Area (ha)",
+  "chla_ugl" = "Chlorophyll-a Concentration (µg/L)",
+  "pct_agriculture" = "Agricultural Land Cover (%)",
+  "pct_developed" = "Developed Land Cover (%)",
+  "pct_forest" = "Forested Land Cover (%)"
 )
 
-# Save SHAP values
-write.csv(
-  shap,
-  "sulfate_SHAP_values.csv",
-  row.names = FALSE
+shap_long$variable <- recode(
+  shap_long$variable,
+  !!!variable_labels
 )
 
-# Save plots
-ggsave("sulfate_SHAP_beeswarm.png", p_bee,
-       width = 8, height = 6, dpi = 300)
+shap_long$variable <- gsub("_", " ", shap_long$variable)
 
-ggsave("sulfate_SHAP_dependence.png", p_dep,
-       width = 10, height = 7, dpi = 300)
+p_bee <- ggplot(
+  shap_long,
+  aes(x = shap, y = variable)
+) +
+  geom_vline(
+    xintercept = 0,
+    color = "grey60"
+  ) +
+  geom_quasirandom(
+    aes(color = value_z),
+    orientation = "y",
+    size = 1.5,
+    width = 0.3
+  ) +
+  scale_color_gradient2(
+    low = "#2166AC",
+    mid = "grey85",
+    high = "#B2182B",
+    name = "Standardized\nPredictor Value"
+  ) +
+  labs(
+    title = "SHAP Summary: Predictors of Lake Sulfate",
+    x = "SHAP Value (Log10 Sulfate Scale)",
+    y = NULL
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      size = 14
+    ),
+    axis.text.y = element_text(size = 10),
+    axis.text.x = element_text(size = 10),
+    legend.title = element_text(size = 10)
+  )
+
+print(p_bee)
+
+
+
+
+
+
+library(ggplot2)
+
+# Get the names of your predictors
+variables <- unique(shap_long$variable)
+
+# Create one separate plot for each predictor
+shap_plots <- list()
+
+for (v in variables) {
   
+  shap_plots[[v]] <- ggplot(
+    subset(shap_long, variable == v),
+    aes(x = value, y = shap)
+  ) +
+    geom_hline(
+      yintercept = 0,
+      color = "grey60",
+      linetype = "dashed"
+    ) +
+    geom_point(
+      alpha = 0.5,
+      size = 1.5
+    ) +
+    labs(
+      title = paste("SHAP Dependence Plot:", v),
+      x = v,
+      y = "SHAP value (log10 sulfate scale)"
+    ) +
+    theme_bw() +
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 13
+      )
+    )
+}
 
-names(sulfate_data)
-
-names(chemistry_limno)
-
-names(lagos_dates)
-head(lagos_dates)
-
-head(sulfate_data)
-
-head(chemistry_limno)
+# Display each plot individually
+shap_plots[[1]]
 
 
-saveRDS(rf_data, "rf_data.rds")
+shap_plots[[1]]  # Chlorophyll A (if first)
+shap_plots[[2]]  # Lake surface area
+shap_plots[[3]]  # Day of year
+shap_plots[[4]]  # Maximum depth
+shap_plots[[5]]
+shap_plots[[6]]
+shap_plots[[7]]
+
+names(rf_data)
+dim(rf_data)
 
 
-write.csv(
-  sulfate_rf_enriched,
-  "data/processed/sulfate_rf_enriched.csv",
-  row.names = FALSE
+# Get the names of your predictors
+variables <- unique(shap_long$variable)
+
+# Create one separate plot for each predictor
+shap_plots <- list()
+
+for (v in variables) {
+  
+  # Replace underscores with spaces for display
+  pretty_name <- gsub("_", " ", v)
+  
+  shap_plots[[v]] <- ggplot(
+    subset(shap_long, variable == v),
+    aes(x = value, y = shap)
+  ) +
+    geom_hline(
+      yintercept = 0,
+      color = "grey60",
+      linetype = "dashed"
+    ) +
+    geom_point(
+      alpha = 0.5,
+      size = 1.5
+    ) +
+    labs(
+      title = paste("SHAP Dependence Plot:", pretty_name),
+      x = pretty_name,
+      y = "SHAP value (log10 sulfate scale)"
+    ) +
+    theme_bw() +
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 13
+      )
+    )
+}
+
+# Display each plot individually
+shap_plots[[1]]
+shap_plots[[2]]
+shap_plots[[3]]
+shap_plots[[4]]
+shap_plots[[5]]
+shap_plots[[6]]
+shap_plots[[9]]
+
+
+
+
+
+
+
+
+
+
+names(sulfate_nlcd_A_chla_model)
+
+
+n_distinct(rf_data$lagoslakeid)
+n_distinct(sulfate_nlcd_A_chla_model$lagoslakeid)
+
+nrow(rf_data)
+
+
+
+
+
+
+##################
+################ raw data shap output
+
+
+library(dplyr)
+library(randomForest)
+
+# Select response and predictors
+rf_data_raw <- sulfate_nlcd_A_chla_model %>%
+  select(
+    so4_mgl,
+    chla_ugl,
+    lake_waterarea_ha,
+    Day_of_Year,
+    lake_maxdepth_m,
+    wetdepso4_kgperha,
+    prev_month_ppt_mm,
+    pct_developed,
+    pct_agriculture,
+    pct_forest
+  ) %>%
+  mutate(
+    wetdepso4_kgperha = as.numeric(wetdepso4_kgperha)
+  ) %>%
+  na.omit()
+
+dim(rf_data_raw)
+
+
+
+set.seed(123)
+
+rf_model_raw <- randomForest(
+  so4_mgl ~ .,
+  data = rf_data_raw,
+  ntree = 500,
+  importance = TRUE
 )
 
+print(rf_model_raw)
 
-nrow(model_check)
+# R-squared
+rf_raw_rsq <- tail(rf_model_raw$rsq, 1)
+
+# MSE
+rf_raw_mse <- tail(rf_model_raw$mse, 1)
+
+# RMSE
+rf_raw_rmse <- sqrt(rf_raw_mse)
+
+rf_raw_rsq
+rf_raw_mse
+rf_raw_rmse
+
+# New predictor dataset
+X_shap_raw <- rf_data_raw %>%
+  select(-so4_mgl)
+
+# Check dimensions
+dim(X_shap_raw)
+names(X_shap_raw)
 
 
-nrow(sulfate_nlcd_A_chla_model)
+x = "SHAP value (mg/L sulfate)"
+
+
+y = "SHAP value (mg/L sulfate)"
+
+
+# View model results
+print(rf_model_raw)
+
+library(fastshap)
+library(dplyr)
+library(ggplot2)
+library(ggbeeswarm)
+
+# Select predictors (exclude original sulfate response)
+X_raw <- rf_data_raw %>%
+  select(-so4_mgl)
+
+# Select up to 1,000 observations for SHAP
+set.seed(123)
+
+X_shap_raw <- X_raw %>%
+  slice_sample(n = min(1000, nrow(X_raw)))
+
+# Prediction function
+pred_fun_raw <- function(object, newdata) {
+  predict(object, newdata = newdata)
+}
+
+# Calculate SHAP values
+shap_raw <- fastshap::explain(
+  object = rf_model_raw,
+  X = X_raw,
+  newdata = X_shap_raw,
+  pred_wrapper = pred_fun_raw,
+  nsim = 100,
+  adjust = TRUE
+)
+
+shap_raw <- as.data.frame(shap_raw)
+
+
+
+shap_long_raw <- data.frame(
+  variable = rep(names(X_shap_raw), each = nrow(X_shap_raw)),
+  value = unlist(X_shap_raw, use.names = FALSE),
+  shap = as.vector(as.matrix(shap_raw))
+)
+
+# Standardize predictor values for coloring
+shap_long_raw$value_z <- ave(
+  shap_long_raw$value,
+  shap_long_raw$variable,
+  FUN = function(v) as.numeric(scale(v))
+)
+
+# Check dimensions
+dim(shap_long_raw)
+summary(shap_long_raw$shap)
+
+
+p_bee_raw <- ggplot(
+  shap_long_raw,
+  aes(x = shap, y = variable)
+) +
+  geom_vline(
+    xintercept = 0,
+    color = "grey60"
+  ) +
+  geom_quasirandom(
+    aes(color = value_z),
+    orientation = "y",
+    size = 1.5,
+    width = 0.3
+  ) +
+  scale_y_discrete(
+    labels = function(x) gsub("_", " ", x)
+  ) +
+  scale_color_gradient2(
+    low = "#2166AC",
+    mid = "grey85",
+    high = "#B2182B",
+    name = "Standardized\nPredictor Value"
+  ) +
+  labs(
+    title = "SHAP Summary: Predictors of Lake Sulfate",
+    x = "SHAP Value (mg/L Sulfate)",
+    y = NULL
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      size = 14
+    ),
+    axis.text.y = element_text(size = 10),
+    axis.text.x = element_text(size = 10)
+  )
+
+print(p_bee_raw)
+
+library(ggplot2)
+
+# Filter for wet sulfate deposition
+wetdep_data <- subset(
+  shap_long_raw,
+  variable == "wetdepso4_kgperha"
+)
+
+# Create dependence plot
+p_wetdep <- ggplot(
+  wetdep_data,
+  aes(x = value, y = shap)
+) +
+  geom_hline(
+    yintercept = 0,
+    color = "grey60",
+    linetype = "dashed"
+  ) +
+  geom_point(
+    color = "#2166AC",
+    alpha = 0.6,
+    size = 2
+  ) +
+  labs(
+    title = "Effect of Wet Sulfate Deposition on Lake Sulfate",
+    x = "Wet Sulfate Deposition (kg/ha)",
+    y = "SHAP Value (mg/L Sulfate)"
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(
+      face = "bold",
+      size = 14
+    ),
+    axis.title = element_text(size = 11),
+    axis.text = element_text(size = 10)
+  )
+
+print(p_wetdep)
+
+
 
