@@ -2,7 +2,9 @@
 # LAGOS-US: Environmental Drivers of Sulfate Concentrations
 # Author: Arwen Downum
 # Last Updated:12/3/2026
-############################################################
+#############################################################
+
+# attempt 3 
 
 #### 1. Creating a top ten percent of depths data set ----
 # install Libraries and load packages
@@ -11,6 +13,7 @@ library(data.table)
 install.packages("tidydr")
 library(tidyr)
 library(dplyr)
+
 
 
 # Uploading and creating data set from LAGOS US data
@@ -95,60 +98,6 @@ library(readxl)
 sulfate_topten <- read_excel("sulfate_topten.xlsx")
 View(sulfate_topten)
 
-
-
-################################
-##### ADDING WATERSHED DATA#####
-#######################################
-
-
-library(readr)
-watersheds_data <- read_csv("excel tables/lake_watersheds (1).csv")
-View(watersheds_data)
-
-View(watersheds_data)
-names(watersheds_data)
-lake_watersheds_clean <-watersheds_data[,c("lagoslakeid",
-  "ws_zoneid",
-  "ws_subtype",
-  "ws_equalsnws",
-  "ws_states",
-  "ws_focallakewaterarea_ha",
-  "ws_area_ha",
-  "ws_lake_arearatio",
-  "ws_lat_decdeg",
-  "ws_lon_decdeg"
-)]
-
-
-
-
-#joining sulfate top ten percent of depths with watershed data
-install.packages(dpylr)
-library(dpylr)
-
-sulfate_watershed<- Sulfate_topten%>%
-  left_join(lake_watersheds_clean,
-            by="lagoslakeid")
-
-dplyr::n_distinct(
-  watersheds_data$nws_zoneid,
-  na.rm = TRUE
-)
-
-nrow(watersheds_data)
-
-
-library(dplyr)
-
-watersheds_data %>%
-  summarise(
-    total_rows = n(),
-    unique_lakes = n_distinct(lagoslakeid),
-    unique_ws_ids = n_distinct(ws_zoneid, na.rm = TRUE),
-    unique_nws_ids = n_distinct(nws_zoneid, na.rm = TRUE),
-    missing_nws_ids = sum(is.na(nws_zoneid))
-  )
 
 
 # adding in Lake Information 
